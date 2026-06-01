@@ -1,0 +1,31 @@
+{
+  "name": "command-code-proxy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenAI-compatible proxy server for CommandCode's /alpha/generate API.",
+  "type": "module",
+  "main": "./src/proxy/server.ts",
+  "bin": {
+    "command-code-proxy": "./src/proxy/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "start": "node --experimental-strip-types src/proxy/cli.ts"
+  },
+  "keywords": [
+    "command-code",
+    "openai-proxy",
+    "llm",
+    "api"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^25.6.0",
+    "typescript": "^6.0.3"
+  }
+}
