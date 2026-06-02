@@ -63,7 +63,7 @@ test("loads reasoning metadata and model option fields from config.json", () => 
 test("defaults CommandCode request timeout to five minutes", () => {
 	const { config } = loadConfig(tempExtensionRoot());
 
-	assert.equal(config.requestTimeoutMs, 300000);
+	assert.equal(config.config.timeout, 300000);
 });
 
 test("uses models.dev limits for bundled model context and output ceilings", () => {
@@ -232,4 +232,61 @@ test("can source command-code model metadata from an agent models.json provider 
 	assert.deepEqual(config.models[0].input, ["text", "image"]);
 	assert.equal(config.models[0].contextWindow, 1048576);
 	assert.deepEqual(config.models[0].compat, { supportsReasoningEffort: true });
+});
+
+test("resolves config.version 'auto' to detected/fallback version", () => {
+	const { config } = loadConfig(tempExtensionRoot());
+	// Should resolve to a concrete version, not "auto"
+	assert.notEqual(config.config.version, "auto");
+	assert.match(config.config.version, /^\d+\.\d+\.\d+$/);
+});
+
+test("preserves explicit config.version", () => {
+	const root = tempExtensionRoot();
+	writeFileSync(
+		join(root, "config.json"),
+		JSON.stringify({ config: { version: "1.2.3" } }),
+	);
+	const { config } = loadConfig(root);
+	assert.equal(config.config.version, "1.2.3");
+});
+
+test("resolves omitted config.version to detected/fallback", () => {
+	const root = tempExtensionRoot();
+	writeFileSync(join(root, "config.json"), JSON.stringify({ config: {} }));
+	const { config } = loadConfig(root);
+	assert.notEqual(config.config.version, "");
+	assert.match(config.config.version, /^\d+\.\d+\.\d+$/);
+});
+
+test("warns about unknown top-level keys with correct format", () => {
+	const root = tempExtensionRoot();
+	writeFileSync(join(root, "config.json"), JSON.stringify({ bogus: true }));
+	const { warnings } = loadConfig(root);
+	assert.ok(warnings.some((w) => w === "Unknown key bogus"));
+});
+
+test("warns about unknown nested config keys with correct format", () => {
+	const root = tempExtensionRoot();
+	writeFileSync(
+		join(root, "config.json"),
+		JSON.stringify({ config: { bogus: true } }),
+	);
+	const { warnings } = loadConfig(root);
+	assert.ok(warnings.some((w) => w === "Unknown key config.bogus"));
+});
+
+test("parses global custom headers", () => {
+	const root = tempExtensionRoot();
+	writeFileSync(
+		join(root, "config.json"),
+		JSON.stringify({ headers: { "X-Custom": "value" } }),
+	);
+	const { config } = loadConfig(root);
+	assert.deepEqual(config.headers, { "X-Custom": "value" });
+});
+
+test("defaults headers to empty object", () => {
+	const { config } = loadConfig(tempExtensionRoot());
+	assert.deepEqual(config.headers, {});
 });

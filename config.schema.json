@@ -1,0 +1,186 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CommandCode Proxy Config",
+  "description": "Configuration for the CommandCode OpenAI-compatible proxy server.",
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Enable or disable the proxy server."
+    },
+    "debug": {
+      "type": "boolean",
+      "default": false,
+      "description": "Enable debug logging to file."
+    },
+    "models": {
+      "type": "array",
+      "description": "List of available models. If omitted, uses built-in defaults.",
+      "items": {
+        "$ref": "#/definitions/model"
+      }
+    },
+    "config": {
+      "$ref": "#/definitions/providerConfig",
+      "description": "Provider and proxy server configuration."
+    },
+    "headers": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "Global custom headers added to all upstream requests."
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "providerConfig": {
+      "type": "object",
+      "description": "Connection and proxy settings.",
+      "properties": {
+        "url": {
+          "type": "string",
+          "default": "https://api.commandcode.ai",
+          "description": "CommandCode API endpoint URL."
+        },
+        "key": {
+          "type": "string",
+          "default": "COMMAND_CODE_TOKEN",
+          "description": "API key or environment variable name for upstream authentication."
+        },
+        "timeout": {
+          "type": "integer",
+          "default": 300000,
+          "minimum": 1000,
+          "description": "Request timeout in milliseconds (default: 5 minutes)."
+        },
+        "version": {
+          "type": "string",
+          "default": "auto",
+          "description": "CommandCode API version header. Use 'auto' to detect from installed package."
+        },
+        "auth": {
+          "type": "string",
+          "enum": ["configured", "forward-bearer"],
+          "default": "configured",
+          "description": "Upstream auth mode. 'configured' uses the key above, 'forward-bearer' forwards the client's token."
+        },
+        "host": {
+          "type": "string",
+          "default": "127.0.0.1",
+          "description": "Proxy server bind address. Use 127.0.0.1 for local-only access."
+        },
+        "port": {
+          "type": "integer",
+          "default": 8787,
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "Proxy server listen port."
+        },
+        "authKey": {
+          "type": "string",
+          "default": "",
+          "description": "Bearer token required to access the proxy. Leave empty for no auth. Can be an env var name."
+        },
+        "cors": {
+          "type": "boolean",
+          "default": false,
+          "description": "Allow cross-origin requests. Enables Access-Control-Allow-Origin: * header."
+        }
+      },
+      "additionalProperties": false
+    },
+    "model": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique model identifier (e.g., 'gpt-5.5', 'claude-sonnet-4-6')."
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable model name. Defaults to id if omitted."
+        },
+        "reasoning": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the model supports reasoning/thinking."
+        },
+        "thinkingLevelMap": {
+          "type": "object",
+          "description": "Maps thinking levels (off, minimal, low, medium, high, xhigh) to provider-specific values.",
+          "additionalProperties": {
+            "type": ["string", "null"]
+          }
+        },
+        "contextWindow": {
+          "type": "integer",
+          "default": 128000,
+          "description": "Maximum context window in tokens."
+        },
+        "maxTokens": {
+          "type": "integer",
+          "default": 8192,
+          "description": "Maximum output tokens."
+        },
+        "input": {
+          "type": "array",
+          "default": ["text"],
+          "items": {
+            "type": "string",
+            "enum": ["text", "image"]
+          },
+          "description": "Supported input modalities."
+        },
+        "output": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["text", "audio", "image"]
+          },
+          "description": "Supported output modalities."
+        },
+        "cost": {
+          "type": "object",
+          "description": "Per-token pricing in USD.",
+          "properties": {
+            "input": { "type": "number", "default": 0 },
+            "output": { "type": "number", "default": 0 },
+            "cacheRead": { "type": "number", "default": 0 },
+            "cacheWrite": { "type": "number", "default": 0 }
+          }
+        },
+        "capabilities": {
+          "type": "object",
+          "description": "Model capability flags.",
+          "properties": {
+            "toolUse": { "type": "boolean" }
+          }
+        },
+        "isFree": {
+          "type": "boolean",
+          "description": "Whether the model is free to use."
+        },
+        "baseUrl": {
+          "type": "string",
+          "description": "Model-specific API base URL override."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Additional headers for this model's requests."
+        },
+        "compat": {
+          "type": "object",
+          "description": "Compatibility flags for the model provider.",
+          "additionalProperties": true
+        },
+        "importOwnership": {
+          "type": "string",
+          "description": "Source of the model entry (e.g., 'model-discovery', 'manual')."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
