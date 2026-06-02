@@ -71,7 +71,8 @@ Set the `COMMAND_CODE_TOKEN` environment variable to your API key. Alternatively
 | `enabled` | `boolean` | `true` | Enable or disable the proxy server. When `false`, the proxy will not start. |
 | `debug` | `boolean` | `false` | Enable debug logging to a local file. |
 | `headers` | `object` | `{}` | Global custom headers sent with every upstream request. |
-| `models` | `array` | built-in defaults | Model catalog. Uses bundled defaults when omitted. |
+| `models` | `array` | _(discovered)_ | Optional model overrides. See **Model Discovery** below. |
+| `excludeModels` | `array` | `[]` | Model IDs to hide from `/v1/models`. Supports wildcard `*` at the end (e.g. `"gpt-*"`). |
 
 ### `config` object
 
@@ -95,6 +96,58 @@ Both `config.key` and `config.authKey` support environment variable names. If th
 
 The maximum incoming request body size is hardcoded to **1 MB**. This is a safety limit and is not configurable.
 
+## Model Discovery
+
+On startup, the proxy fetches available models from CommandCode's `/provider/v1/models` endpoint. This means you don't need to manually configure models — they're discovered automatically.
+
+### How it works
+
+1. **Fetch**: The proxy calls `{config.url}/provider/v1/models` using your API key.
+2. **Merge**: If you have `models` in your config, they're treated as **overrides by model `id`**, not replacements.
+3. **Fallback**: If discovery fails (no API key, network error, empty response), built-in defaults are used.
+
+### Overriding specific models
+
+You can override specific fields on discovered models without listing all models:
+
+```json
+{
+  "$schema": "./config.schema.json",
+  "config": {
+    "key": "COMMAND_CODE_TOKEN"
+  },
+  "models": [
+    {
+      "id": "gpt-5.5",
+      "reasoning": true,
+      "maxTokens": 128000
+    }
+  ]
+}
+```
+
+This discovers all models from CommandCode, then applies your override to `gpt-5.5`. All other models are included as-is.
+
+### Adding custom models
+
+You can also add models not in the discovery response:
+
+```json
+{
+  "models": [
+    {
+      "id": "my-custom-model",
+      "name": "My Custom Model",
+      "reasoning": false,
+      "contextWindow": 64000,
+      "maxTokens": 4096
+    }
+  ]
+}
+```
+
+If `my-custom-model` isn't found in discovery, it's added to the list with your specified values.
+
 ## OpenAI-Compatible Proxy
 
 This extension includes a built-in, zero-dependency HTTP proxy that exposes CommandCode models via standard OpenAI-compatible endpoints (`/v1/chat/completions`, `/v1/models`, and `/v1/responses`).
@@ -102,7 +155,7 @@ This extension includes a built-in, zero-dependency HTTP proxy that exposes Comm
 ### Supported Endpoints
 
 - **`GET /healthz`**: Unauthenticated health check. Returns `{"status":"ok"}`.
-- **`GET /v1/models`**: Returns the list of configured models.
+- **`GET /v1/models`**: Returns the list of available models (discovered + overrides).
 - **`POST /v1/chat/completions`**: Standard OpenAI Chat completions endpoint (supports streaming and tools/function calling).
 - **`POST /v1/responses`**: OpenAI-compatible endpoint mapping to CommandCode response structures.
 

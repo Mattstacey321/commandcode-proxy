@@ -38,6 +38,8 @@ function makeConfig(
 	const base: Config = {
 		enabled: true,
 		debug: false,
+		headers: {},
+		excludeModels: [],
 		models: [
 			{
 				id: "test-model",
@@ -162,6 +164,76 @@ test("GET /v1/models returns configured model ids", async () => {
 		assert.equal(body.data[0].id, "test-model");
 		assert.equal(body.data[0].object, "model");
 		assert.equal(body.data[1].id, "reasoning-model");
+	} finally {
+		await proxy.stop();
+	}
+});
+
+test("GET /v1/models excludes models listed in excludeModels", async () => {
+	const config = makeConfig({ excludeModels: ["reasoning-model"] });
+	const { proxy, baseUrl } = await startTestProxy(config);
+	try {
+		const res = await fetch(`${baseUrl}/v1/models`);
+		assert.equal(res.status, 200);
+		const body = (await res.json()) as OpenAIModelList;
+		assert.equal(body.object, "list");
+		assert.equal(body.data.length, 1);
+		assert.equal(body.data[0].id, "test-model");
+	} finally {
+		await proxy.stop();
+	}
+});
+
+test("GET /v1/models excludes models matching wildcard patterns", async () => {
+	const config = makeConfig({
+		models: [
+			{
+				id: "gpt-5.5",
+				name: "GPT 5.5",
+				contextWindow: 128000,
+				maxTokens: 64000,
+				reasoning: false,
+				input: ["text"],
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			},
+			{
+				id: "gpt-5.4-mini",
+				name: "GPT 5.4 Mini",
+				contextWindow: 128000,
+				maxTokens: 64000,
+				reasoning: false,
+				input: ["text"],
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			},
+			{
+				id: "claude-sonnet-4-6",
+				name: "Claude",
+				contextWindow: 128000,
+				maxTokens: 64000,
+				reasoning: false,
+				input: ["text"],
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			},
+			{
+				id: "deepseek/deepseek-v4-pro",
+				name: "DeepSeek",
+				contextWindow: 128000,
+				maxTokens: 64000,
+				reasoning: false,
+				input: ["text"],
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			},
+		],
+		excludeModels: ["gpt-*", "deepseek/*"],
+	});
+	const { proxy, baseUrl } = await startTestProxy(config);
+	try {
+		const res = await fetch(`${baseUrl}/v1/models`);
+		assert.equal(res.status, 200);
+		const body = (await res.json()) as OpenAIModelList;
+		assert.equal(body.object, "list");
+		assert.equal(body.data.length, 1);
+		assert.equal(body.data[0].id, "claude-sonnet-4-6");
 	} finally {
 		await proxy.stop();
 	}

@@ -16,10 +16,15 @@
     },
     "models": {
       "type": "array",
-      "description": "List of available models. If omitted, uses built-in defaults.",
+      "description": "Optional model overrides by id. Discovered models from the API are merged with these.",
       "items": {
         "$ref": "#/definitions/model"
       }
+    },
+    "excludeModels": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Model IDs to hide from /v1/models. Supports wildcard * at the end (e.g. 'gpt-*' excludes all gpt- models)."
     },
     "config": {
       "$ref": "#/definitions/providerConfig",

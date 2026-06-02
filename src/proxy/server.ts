@@ -257,19 +257,32 @@ function handleHealthz(_req: IncomingMessage, res: ServerResponse): void {
 	jsonResponse(res, 200, { status: "ok" });
 }
 
+function matchesExcludePattern(modelId: string, pattern: string): boolean {
+	if (pattern === modelId) return true;
+	// Support wildcard * at end of pattern
+	if (pattern.endsWith("*")) {
+		const prefix = pattern.slice(0, -1);
+		return modelId.startsWith(prefix);
+	}
+	return false;
+}
+
 function handleModels(
 	config: Config,
 	_req: IncomingMessage,
 	res: ServerResponse,
 ): void {
+	const excluded = config.excludeModels;
 	const data: OpenAIModelList = {
 		object: "list",
-		data: config.models.map((m) => ({
-			id: m.id,
-			object: "model" as const,
-			created: Math.floor(Date.now() / 1000),
-			owned_by: "commandcode",
-		})),
+		data: config.models
+			.filter((m) => !excluded.some((p) => matchesExcludePattern(m.id, p)))
+			.map((m) => ({
+				id: m.id,
+				object: "model" as const,
+				created: Math.floor(Date.now() / 1000),
+				owned_by: "commandcode",
+			})),
 	};
 	jsonResponse(res, 200, data);
 }

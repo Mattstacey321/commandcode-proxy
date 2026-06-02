@@ -3,54 +3,19 @@
   "enabled": true,
   "debug": false,
   "headers": {},
+  "excludeModels": ["deepseek/*", "gpt-5.4-mini"],
   "models": [
     {
-      "id": "moonshotai/Kimi-K2.5",
-      "name": "Kimi K2.5",
-      "contextWindow": 262144,
-      "maxTokens": 262144
+      "id": "gpt-5.5",
+      "reasoning": true,
+      "maxTokens": 128000
     },
     {
-      "id": "moonshotai/Kimi-K2.6",
-      "name": "Kimi K2.6",
-      "contextWindow": 262144,
-      "maxTokens": 262144
-    },
-    {
-      "id": "deepseek/deepseek-v4-flash",
-      "name": "Deepseek V4 Flash",
-      "contextWindow": 1000000,
-      "maxTokens": 131072
-    },
-    {
-      "id": "deepseek/deepseek-v4-pro",
-      "name": "Deepseek V4 Pro",
-      "contextWindow": 1000000,
-      "maxTokens": 393000
-    },
-    {
-      "id": "MiniMaxAI/MiniMax-M2.7",
-      "name": "Minimax M2.7",
-      "contextWindow": 204144,
-      "maxTokens": 131072
-    },
-    {
-      "id": "MiniMaxAI/MiniMax-M3",
-      "name": "Minimax M3",
-      "contextWindow": 10000000,
-      "maxTokens": 500000
-    },
-    {
-      "id": "zai-org/GLM-5.1",
-      "name": "GLM 5.1",
-      "contextWindow": 204144,
-      "maxTokens": 131072
-    },
-    {
-      "id": "Qwen/Qwen3.7-Max",
-      "name": "Qwen 3.7 Max",
-      "contextWindow": 1000000,
-      "maxTokens": 65500
+      "id": "my-custom-model",
+      "name": "My Custom Model",
+      "reasoning": false,
+      "contextWindow": 64000,
+      "maxTokens": 4096
     }
   ],
   "config": {

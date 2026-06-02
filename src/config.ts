@@ -66,6 +66,7 @@ export interface Config {
 	enabled: boolean;
 	debug: boolean;
 	headers: Record<string, string>;
+	excludeModels: string[];
 	models: CommandCodeProviderModelConfig[];
 	config: ProviderConfig;
 }
@@ -518,6 +519,7 @@ const KNOWN_TOP_LEVEL_KEYS = new Set([
 	"enabled",
 	"debug",
 	"models",
+	"excludeModels",
 	"config",
 	"providerId",
 	"displayName",
@@ -574,6 +576,134 @@ function warnUnknownKeys(
 			warnings.push(`Unknown key ${path ? path + "." : ""}${key}`);
 		}
 	}
+}
+
+// ── Model discovery from /provider/v1/models ───────────────────────────────
+
+interface CommandCodeApiModel {
+	id: string;
+	object: string;
+	created: number;
+	owned_by: string;
+	name?: string;
+	context_length?: number;
+}
+
+interface CommandCodeApiModelList {
+	object: string;
+	data: CommandCodeApiModel[];
+}
+
+async function fetchDiscoveredModels(
+	baseUrl: string,
+	apiKey: string,
+	headers: Record<string, string>,
+	timeout: number,
+): Promise<CommandCodeApiModel[]> {
+	const url = `${baseUrl.replace(/\/+$/, "")}/provider/v1/models`;
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), timeout);
+	try {
+		const response = await fetch(url, {
+			headers: {
+				...headers,
+				Authorization: `Bearer ${apiKey}`,
+			},
+			signal: controller.signal,
+		});
+		if (!response.ok) return [];
+		const parsed = (await response.json()) as CommandCodeApiModelList;
+		return Array.isArray(parsed.data) ? parsed.data : [];
+	} catch {
+		return [];
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+function discoveredModelToConfig(
+	model: CommandCodeApiModel,
+	defaults: Omit<CommandCodeProviderModelConfig, "id" | "name">,
+): CommandCodeProviderModelConfig {
+	return {
+		id: model.id,
+		name: model.name ?? model.id,
+		api: COMMAND_CODE_API,
+		reasoning: defaults.reasoning,
+		input: defaults.input,
+		contextWindow: model.context_length ?? defaults.contextWindow,
+		maxTokens: defaults.maxTokens,
+		cost: defaults.cost,
+		importOwnership: "model-discovery",
+	};
+}
+
+function mergeModelLists(
+	discovered: CommandCodeProviderModelConfig[],
+	overrides: Map<string, Partial<CommandCodeProviderModelConfig>>,
+	defaults: Omit<CommandCodeProviderModelConfig, "id" | "name">,
+): CommandCodeProviderModelConfig[] {
+	const merged = discovered.map((model) => {
+		const override = overrides.get(model.id);
+		if (!override) return model;
+		return normalizeModel({ ...model, ...override }, defaults) ?? model;
+	});
+	// Add override-only models that weren't discovered
+	for (const [id, override] of overrides) {
+		if (!merged.some((m) => m.id === id)) {
+			const normalized = normalizeModel({ id, ...override }, defaults);
+			if (normalized) merged.push(normalized);
+		}
+	}
+	return merged;
+}
+
+export async function loadDiscoveredModels(
+	config: Config,
+	warnings: string[],
+): Promise<CommandCodeProviderModelConfig[]> {
+	const apiKey = resolveConfigApiKey(config);
+	if (!apiKey) {
+		warnings.push("Cannot fetch discovered models: no API key configured.");
+		return config.models;
+	}
+
+	const discovered = await fetchDiscoveredModels(
+		config.config.url,
+		apiKey,
+		config.headers,
+		config.config.timeout,
+	);
+
+	if (discovered.length === 0) {
+		warnings.push(
+			"Model discovery returned no models; using configured/fallback models.",
+		);
+		return config.models;
+	}
+
+	const defaults = DEFAULT_MODEL_DEFAULTS;
+	const discoveredConfigs = discovered.map((m) =>
+		discoveredModelToConfig(m, defaults),
+	);
+
+	// Build override map from user-configured models
+	const overrides = new Map<string, Partial<CommandCodeProviderModelConfig>>();
+	for (const model of config.models) {
+		if (model.importOwnership !== "model-discovery") {
+			overrides.set(model.id, model);
+		}
+	}
+
+	return mergeModelLists(discoveredConfigs, overrides, defaults);
+}
+
+function resolveConfigApiKey(config: Config): string | undefined {
+	const raw = config.config.key;
+	if (/^[A-Z_][A-Z0-9_]*$/.test(raw)) {
+		return process.env[raw] ?? undefined;
+	}
+	return raw;
 }
 
 const KNOWN_CONFIG_KEYS = new Set([
@@ -653,6 +783,9 @@ export function loadConfig(extensionRoot: string): ConfigLoadResult {
 			enabled: booleanOr(raw.enabled, true),
 			debug: booleanOr(raw.debug, false),
 			headers: stringRecordOr(raw.headers, {}) ?? {},
+			excludeModels: Array.isArray(raw.excludeModels)
+				? raw.excludeModels.filter((m): m is string => typeof m === "string")
+				: [],
 			models,
 			config: parseConfig({ ...raw, config: rawConfig }, warnings),
 		},

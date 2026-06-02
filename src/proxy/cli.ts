@@ -1,7 +1,7 @@
 #!/usr/bin/env node --experimental-strip-types
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadConfig } from "../config.ts";
+import { loadConfig, loadDiscoveredModels } from "../config.ts";
 import { startOpenAIProxy } from "./server.ts";
 
 const EXTENSION_ROOT = dirname(
@@ -10,10 +10,6 @@ const EXTENSION_ROOT = dirname(
 
 console.log(`Loading config from: ${EXTENSION_ROOT}/config.json`);
 const { config, warnings } = loadConfig(EXTENSION_ROOT);
-
-for (const warning of warnings) {
-	console.warn(`[WARN] Config warning: ${warning}`);
-}
 
 if (!config.enabled) {
 	console.log(
@@ -42,6 +38,20 @@ const stdoutLogger = {
 		);
 	},
 } as any;
+
+console.log("Discovering models from CommandCode API...");
+try {
+	config.models = await loadDiscoveredModels(config, warnings);
+} catch (error) {
+	console.warn(
+		"[WARN] Model discovery failed, using configured models:",
+		error instanceof Error ? error.message : error,
+	);
+}
+
+for (const warning of warnings) {
+	console.warn(`[WARN] Config warning: ${warning}`);
+}
 
 console.log(`Starting OpenAI Proxy...`);
 try {
